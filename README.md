@@ -1,79 +1,71 @@
 # Jasna-LTX 资源库 (1:1 独立复刻与自动同步版)
 
-本工程是针对 `Jasna-LTX 资源库` 的 1:1 完整技术复刻，具备**零维护、全自动定时同步、纯前端极速响应、暗黑设计系统与下载器直接联动**的能力。
+本工程是 `https://ltxlib.dpdns.org/` 的 1:1 复刻：沿用原版前端资源、SSR 访问路由与加密接口协议，同时使用自己的完整目录数据自动同步更新。
 
 ---
 
-## 🌟 核心功能特性
+## 访问方式（与原版一致）
 
-1. **1:1 暗黑拟物视觉规范**：
-   - 极深碳黑底色 (`#0c0c0e`)、高质感卡片 (`#141418`) 与品牌粉红强调色 (`#e83e8c`)。
-   - 左侧女优分类抽屉实时统计，右侧自适应栅格卡片流。
-2. **纯前端零延迟检索**：
-   - 支持番号、女优、片商、日文/中文标题拼音模糊检索。
-   - 多维度即时排序（评分、日期、入库时间、体积、番号、随机排序）。
-   - 无限滚动触底平滑加载（`IntersectionObserver`）。
-3. **下载中枢与集成设置**：
-   - 一键复制 ed2k / 磁力链接，支持精简文件名。
-   - 批量导出面板（一键复制全部链接、统计累计下载总容量）。
-   - 直连 **Aria2 RPC**、**115 云下载**。
-4. **全自动云端同步（无需手动干预）**：
-   - 内置 `scripts/sync.js` 同步引擎，自动比对源头最新发布的 LTX 压制种子。
-   - 内置 `.github/workflows/sync.yml`，在 GitHub Actions 云端**每 6 小时自动巡检一次**，发现新资源自动入库并触发 Cloudflare 自动部署。
+| 路径 | 说明 |
+| --- | --- |
+| `/` | SSR 首页（作品列表、热门女优侧栏） |
+| `/?actor=<女优名>` | SSR 女优作品合集页 |
+| `/movie/<番号>` | SSR 作品详情页（如 `/movie/ADN-041`），不存在时返回 404 |
+| `/playlist` | SSR 片单广场；`/playlist?id=<id>` 为客户端片单页 |
+| `/?q=...&genre=...&sort=...` 等 | SPA 外壳，前端通过加密接口 `/api/items/query` 检索 |
+| `/index.html` | 纯 SPA 外壳（与原版相同） |
+| `/sitemap.xml`、`/robots.txt` | 动态站点地图与抓取规则 |
+| `/api/*` | 与原版一致的 ECDH + HKDF + AES-GCM 加密响应协议，以及评论、投稿、状态等接口 |
+
+页面路由与组件来自原版站点资源（`assets/`、`ssr/`）；站点仅去掉了 Cloudflare 统计脚本与人机验证，其余行为一致。
 
 ---
 
-## 🚀 目录结构
+## 目录结构
 
 ```
-jasna-ltx/
-├── index.html                  # 1:1 纯前端单页应用
-├── css/
-│   └── style.css               # 原版 CSS 变量、毛玻璃与暗黑样式
-├── js/
-│   └── app.js                  # 极速搜索、过滤、排序与下载联动引擎
+my-ltx-hub/
+├── index.html                  # 原版 SPA 外壳（/index.html 静态兜底）
+├── 404.html                    # 原版风格 404 页
+├── assets/                     # 原版前端 JS/CSS 资源
+├── ssr/
+│   ├── shell.html              # 原版 SPA 外壳模板
+│   └── ssr.css                 # 原版首屏 SSR 样式
+├── functions/
+│   ├── [[path]].js             # SSR 路由（/、/movie/*、/playlist、/sitemap.xml 等）
+│   ├── _lib/
+│   │   ├── catalog.js          # 目录加载、筛选、排序、内存索引
+│   │   └── ssr.js              # 首页/女优/详情/片单/404 的 SSR 模板
+│   └── api/
+│       ├── [[path]].js         # 加密协议与评论/投稿/状态等 API
+│       └── img.js              # 图片代理（allowlist）
 ├── data/
-│   └── movies.json             # 核心数据库（包含资源详情、评分、字幕与时间戳）
+│   ├── movies.json             # 同步得到的完整原始库
+│   └── catalog.json            # 构建脚本生成的站点运行时精简目录
 ├── scripts/
-│   └── sync.js                 # 全自动数据更新同步引擎
-├── .github/
-│   └── workflows/
-│       └── sync.yml            # GitHub Actions 云端定时作业（每 6 小时自动跑）
-├── wrangler.toml               # Cloudflare Pages 配置文件
-└── README.md
+│   ├── sync_daily.py           # 上游完整库同步
+│   └── build_catalog.py        # movies.json -> catalog.json
+├── _routes.json / _headers     # Cloudflare Pages 路由与缓存头
+├── wrangler.toml               # Cloudflare Pages 配置
+└── .github/workflows/auto-sync.yml
 ```
 
 ---
 
-## 🛠️ 上线与自动同步配置步骤（大白话教程）
+## 上线步骤（Cloudflare Pages）
 
-### 第一步：推送到你的 GitHub
+1. 把本仓库推送到 GitHub。
+2. 在 Cloudflare 控制台创建 Pages 项目并连接该仓库。
+3. 框架预设选 `None`，构建输出目录填 `.`，保存并部署。
+4. 如使用 KV（评论 / 投稿 / 反馈），在 Pages 项目设置中绑定名为 `LTX_KV` 的 KV 命名空间。
+5. 如需开启人机验证，配置环境变量 `TURNSTILE_SITE_KEY` 与 `TURNSTILE_SECRET`；不配置时与当前克隆一样直接放行。
 
-1. 在 [GitHub](https://github.com/) 上新建一个空仓库（例如名为 `my-ltx-hub`）。
-2. 在本地终端进入本目录，执行以下命令推送到 GitHub：
-   ```bash
-   git init
-   git add .
-   git commit -m "feat: init Jasna-LTX replica"
-   git branch -M main
-   git remote add origin https://github.com/你的用户名/my-ltx-hub.git
-   git push -u origin main
-   ```
+## 自动同步
 
-### 第二步：在 Cloudflare Pages 绑定上线（终身免费）
+- `.github/workflows/auto-sync.yml` 每 6 小时运行一次：`sync_daily.py` 更新 `data/movies.json`，随后 `build_catalog.py` 生成 `data/catalog.json` 并提交，Cloudflare Pages 自动部署。
+- 本地手动更新数据后执行：
 
-1. 登录 [Cloudflare 控制台](https://dash.cloudflare.com/)。
-2. 点击左侧导航栏的 **“Workers 和 Pages”** -> **“创建”** -> 切换到 **“Pages”** 标签页。
-3. 选择 **“连接到 Git”**，选中你刚才新建的 `my-ltx-hub` 仓库。
-4. 在构建配置中：
-   - **框架预设**：选择 `None`（无）
-   - **构建输出目录**：填写 `.`（直接留空或输入一个点）
-5. 点击 **“保存并部署”**。
-   - 约 10 秒后，Cloudflare 就会生成一个属于你的专属公网网址（例如 `https://my-ltx-hub.pages.dev`）。
-
-### 第三步：享受全自动同步
-
-- 从此之后，**你完全不需要任何手动操作**！
-- 位于 `.github/workflows/sync.yml` 的 GitHub 定时机器人会在云端每 6 小时自动运行 `sync.js`。
-- 一旦检测到有新片发布，机器人会自动更新数据并提交到你的 GitHub。
-- Cloudflare 会在 10 秒内自动检测到 GitHub 变动，完成新资源的自动上线发布！
+```bash
+python scripts/sync_daily.py
+python scripts/build_catalog.py
+```

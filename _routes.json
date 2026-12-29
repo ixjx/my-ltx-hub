@@ -1,5 +1,14 @@
 {
   "version": 1,
-  "include": ["/api/*"],
+  "include": [
+    "/api/*",
+    "/",
+    "/index.html",
+    "/movie/*",
+    "/playlist",
+    "/playlist/*",
+    "/robots.txt",
+    "/sitemap.xml"
+  ],
   "exclude": []
 }

@@ -31,10 +31,13 @@ jobs:
       - name: 同步上游全量目录
         run: python scripts/sync_daily.py
 
+      - name: 生成站点运行时目录
+        run: python scripts/build_catalog.py
+
       - name: 检查是否有变更
         id: verify
         run: |
-          git add data/movies.json
+          git add data/movies.json data/catalog.json
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "没有需要更新的内容"
