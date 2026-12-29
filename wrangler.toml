@@ -1,0 +1,8 @@
+﻿name = "pcshmily-ltx"
+compatibility_date = "2026-11-20"
+pages_build_output_dir = "."
+
+[[kv_namespaces]]
+binding = "LTX_KV"
+id = "e0034a47443b4b36a60ab0a291be5894"
+# preview_id = "3f268458897b4565a971a6f0d69a3848"

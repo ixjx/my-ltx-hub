@@ -1,0 +1,63 @@
+name: Sync upstream data
+
+on:
+  schedule:
+    - cron: "34 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ltx-daily-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 同步上游全量目录
+        run: python scripts/sync_daily.py
+
+      - name: 检查是否有变更
+        id: verify
+        run: |
+          git add data/movies.json
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "没有需要更新的内容"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "检测到数据变更"
+            git diff --cached --stat
+          fi
+
+      - name: 提交并推送
+        if: steps.verify.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: 更新作品数据 $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          for i in 1 2 3 4 5; do
+            if git push; then
+              echo "推送成功"
+              exit 0
+            fi
+            echo "push 被拒，rebase 后重试（第 $i 次）"
+            git pull --rebase --autostash origin main || true
+            sleep $((i * 3))
+          done
+          echo "多次重试仍无法推送"
+          exit 1
